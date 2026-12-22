@@ -1,0 +1,33 @@
+name: Scrape Data LPJK BU & TKK
+
+on:
+  schedule:
+    # Berjalan otomatis setiap hari pukul 08:00 WITA (00:00 UTC)
+    - cron: "0 0 * * *"
+  workflow_dispatch: # Tombol manual "Run workflow" di tab Actions GitHub
+
+permissions:
+  contents: write
+
+jobs:
+  run-scraper:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 1. Ambil kode dari repositori
+        uses: actions/checkout@v4
+
+      - name: 2. Siapkan Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 3. Jalankan script scraping LPJK
+        run: python scripts/scrape_lpjk.py
+
+      - name: 4. Simpan dan push hasil CSV jika ada perubahan data
+        run: |
+          git config --local user.name "github-actions[bot]"
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/
+          git diff --staged --quiet || (git commit -m "chore: update data LPJK $(date +'%Y-%m-%d')" && git push)

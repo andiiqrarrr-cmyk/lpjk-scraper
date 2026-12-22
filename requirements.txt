@@ -1,0 +1,1 @@
+# Tidak memerlukan library eksternal (menggunakan Python standard library)
