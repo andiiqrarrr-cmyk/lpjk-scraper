@@ -81,8 +81,15 @@ KUALIFIKASI_GROUPS = [
 
 SSL_CTX = ssl._create_unverified_context()
 HTTP_HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0 Safari/537.36",
-    "Accept": "application/json",
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) "
+        "Chrome/131.0.0.0 Safari/537.36"
+    ),
+    "Accept": "application/json, text/plain, */*",
+    "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+    "Referer": f"{BASE_URL}/public/dashboard/{DASHBOARD_UUID}",
+    "Origin": "https://siki.pu.go.id",
 }
 
 
@@ -91,11 +98,26 @@ HTTP_HEADERS = {
 # ==============================================================================
 def fetch_json(url: str, retries: int = 3) -> dict | list:
     last_err = None
+    proxy_url = os.environ.get("PROXY_URL", "").strip()
+    handlers = [urllib.request.HTTPSHandler(context=SSL_CTX)]
+    if proxy_url:
+        handlers.insert(0, urllib.request.ProxyHandler({"http": proxy_url, "https": proxy_url}))
+    opener = urllib.request.build_opener(*handlers)
+
     for attempt in range(1, retries + 1):
         try:
             req = urllib.request.Request(url, headers=HTTP_HEADERS)
-            with urllib.request.urlopen(req, context=SSL_CTX, timeout=45) as resp:
+            with opener.open(req, timeout=45) as resp:
                 return json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            body_preview = ""
+            try:
+                body_preview = e.read().decode("utf-8", errors="ignore")[:300].replace("\n", " ")
+            except Exception:
+                pass
+            last_err = f"{e} | Detail: {body_preview}"
+            if attempt < retries:
+                time.sleep(2 * attempt)
         except Exception as e:
             last_err = e
             if attempt < retries:
